@@ -1,5 +1,7 @@
 # VendorBench-100: A Unified Cross-Paradigm Benchmark for Deepfake Image Detection
 
+📄 **Paper:** [arXiv:2607.06254](https://arxiv.org/abs/2607.06254)
+
 VendorBench-100 evaluates 36 detectors across three paradigms — 5 commercial APIs, 7 zero-shot
 vision LLMs, and 24 open-source detectors — on one shared adversarial image corpus under a single
 output schema and a single metrics engine. Models are ranked by the Matthews Correlation Coefficient
@@ -122,7 +124,11 @@ python -m benchmark.main report
 @misc{deshmukh2026vendorbench100,
   author = {Deshmukh, Sharayu N. and Deshmukh, Nilesh K.},
   title  = {VendorBench-100: A Unified Cross-Paradigm Benchmark for Deepfake Image Detection},
-  year   = {2026}
+  year   = {2026},
+  eprint = {2607.06254},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.CV},
+  url    = {https://arxiv.org/abs/2607.06254}
 }
 ```
 
