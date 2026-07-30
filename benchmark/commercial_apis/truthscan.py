@@ -64,14 +64,11 @@ class TruthScanClient(BaseClient):
           "AI Generated", "Digitally Edited" -> FAKE
           "Real", "Human" -> REAL
 
-        The confidence score is a raw float (not 0-1), so we
-        normalize it: score >= 2.0 -> FAKE, else REAL.
-        We also clamp to 0-1 for reporting using min(score/5, 1.0).
+        The numeric score is on a documented 0-100 scale, so P(fake) = score / 100.
+        This single probability, thresholded at 0.5, drives both the hard label and
+        ROC-AUC, consistent with the unified 0.5-on-P(fake) protocol (Section 3.3).
         """
         details = raw.get("result_details", {}) or {}
-        final_result = ""
-        if isinstance(details, dict):
-            final_result = str(details.get("final_result", "")).lower()
 
         raw_score = 0.0
         if isinstance(details, dict) and "confidence" in details:
@@ -79,16 +76,9 @@ class TruthScanClient(BaseClient):
         elif "result" in raw and isinstance(raw["result"], (int, float)):
             raw_score = float(raw["result"])
 
-        fake_labels = ("ai generated", "digitally edited", "ai edited", "fake", "manipulated")
-        real_labels = ("real", "human", "authentic", "original")
+        # 0-100 numeric score -> P(fake); the same probability drives label + ROC-AUC.
+        confidence = min(max(raw_score, 0.0) / 100.0, 1.0)
+        prediction = "FAKE" if confidence >= 0.5 else "REAL"
 
-        if any(lbl in final_result for lbl in fake_labels):
-            prediction = "FAKE"
-        elif any(lbl in final_result for lbl in real_labels):
-            prediction = "REAL"
-        else:
-            prediction = "FAKE" if raw_score >= 2.0 else "REAL"
-
-        confidence = min(raw_score / 5.0, 1.0) if raw_score > 0 else 0.0
-
-        return prediction, round(confidence, 4)
+        # 6 dp: keep enough precision that ROC-AUC is not distorted by score ties.
+        return prediction, round(confidence, 6)

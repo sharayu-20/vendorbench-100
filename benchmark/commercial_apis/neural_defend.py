@@ -67,17 +67,28 @@ class NeuralDefendClient(BaseClient):
         else:
             prediction = "FAKE" if tag and tag not in real_tags else "REAL"
 
-        confidence = 0.0
-        faceswap = analysis.get("faceswap_check", {}) or {}
-        deepfake = analysis.get("deepfake_check", {}) or {}
+        # Each sub-check reports confidence in ITS OWN verdict, not P(fake).
+        # Reconstruct P(fake) per check (conf if it says fake, else 1 - conf),
+        # then take the maximum across checks so the score reflects belief the
+        # image is fake rather than belief in whichever label was assigned.
+        real_words = ("genuine", "real", "authentic")
 
-        fs_conf = float(faceswap.get("confidence", 0) or 0)
-        df_conf = float(deepfake.get("confidence", 0) or 0)
-        confidence = max(fs_conf, df_conf)
+        def _p_fake(check: Any) -> float | None:
+            if not isinstance(check, dict) or check.get("confidence") is None:
+                return None
+            conf = float(check.get("confidence", 0) or 0)
+            pred = str(check.get("prediction", "")).lower()
+            return (1.0 - conf) if pred in real_words else conf
 
-        if confidence == 0.0 and prediction == "FAKE":
+        scores = [
+            p for p in (_p_fake(analysis.get("faceswap_check", {})),
+                        _p_fake(analysis.get("deepfake_check", {}))) if p is not None
+        ]
+        if scores:
+            confidence = max(scores)
+        elif prediction == "FAKE":
             confidence = float(analysis.get("face_confidence", 0.75))
-        elif confidence == 0.0 and prediction == "REAL":
+        else:
             confidence = 1.0 - float(analysis.get("face_confidence", 0.25))
 
-        return prediction, round(confidence, 4)
+        return prediction, round(confidence, 6)

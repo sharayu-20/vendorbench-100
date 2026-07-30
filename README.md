@@ -14,9 +14,10 @@ output schema and a single metrics engine. Models are ranked by the Matthews Cor
 Commercial detection APIs, general-purpose vision LLMs, and open-source detectors are almost never
 measured on common ground. VendorBench-100 places all three on one fixed, deliberately hard corpus,
 normalizes every model's output into the same `(label, P(fake), success)` record, and scores them with
-the same metrics. The headline finding is not a single winner but a consistent divergence between
-ranking ability (ROC-AUC) and operating-point quality (MCC): strong class separation does not
-guarantee a reliable decision at a model's shipped 0.5 threshold.
+the same metrics. Across all 36 models MCC and ROC-AUC are strongly correlated (Pearson r ≈ 0.86),
+so the two metrics mostly agree; the more consequential, one-directional finding is that a subset of
+otherwise strong rankers are mis-calibrated at their shipped 0.5 threshold, so a high ROC-AUC can
+overstate real-world deployability.
 
 ## Dataset
 
@@ -38,25 +39,25 @@ research-dataset frames (DF40, FaceForensics++).
 
 ## Results
 
-> **Note:** these figures reflect the initial evaluation run and may be revised; treat them as
-> preliminary.
-
-Ranked by MCC (primary), ROC-AUC (tiebreak); positive class = FAKE. Full 36-model leaderboard and
-all figures: [`docs/RESULTS.md`](docs/RESULTS.md).
+Ranked by MCC (primary), ROC-AUC (tiebreak); positive class = FAKE. Full 36-model leaderboard:
+[`docs/RESULTS.md`](docs/RESULTS.md).
 
 | Track | Models | Best MCC | Median MCC | Best ROC-AUC | Median ROC-AUC |
 |---|---:|---|---:|---|---:|
-| Commercial API | 5 | 0.876 (`neural_defend`) | 0.290 | 0.915 (`truthscan`) | 0.890 |
+| Commercial API | 5 | 0.876 (`neural_defend`) | 0.322 | 0.979 (`neural_defend`) | 0.900 |
 | Vision LLM | 7 | 0.389 (`gemini`) | 0.199 | 0.791 (`claude_opus48`) | 0.632 |
 | Open-source | 24 | 0.289 (`ntire2026`) | 0.062 | 0.866 (`drct`) | 0.566 |
 
 <p align="center">
-  <img src="images/F01_mcc_vs_auc.png" width="80%" alt="MCC vs ROC-AUC — the metric divergence">
+  <img src="images/F01_mcc_vs_auc.png" width="80%" alt="MCC vs ROC-AUC across the 36 models">
 </p>
 
-**Key findings.** Best operating point: `neural_defend` (MCC 0.876). Best ranker: `truthscan`
-(ROC-AUC 0.915, yet MCC −0.130 from a mis-calibrated default threshold). Best open-source ranker
-`drct` (0.866) beats every vision LLM. Paradigm order by median MCC: Commercial > LLM > Open-source.
+**Key findings.** `neural_defend` leads on both metrics (MCC 0.876, ROC-AUC 0.979). MCC and ROC-AUC
+correlate strongly (r ≈ 0.86), but a few strong rankers are mis-calibrated at 0.5 — `truthscan`
+(AUC 0.923, MCC 0.322), `hive` (0.900, 0.290) and `drct` (0.866, 0.230) — so ROC-AUC alone can
+overstate deployability. `drct` (AUC 0.866) still beats every vision LLM. Paradigm order by median
+MCC: Commercial > LLM > Open-source. Base-rate trap: `zai_glm52`, `dima806_ai_vs_real` and
+`ateeqq_siglip2` post high accuracy with near-zero specificity.
 
 ## Repository structure
 
@@ -69,8 +70,8 @@ benchmark_nd/
 ├── scripts/             Track drivers + aggregation (run, import, export, compare)
 │                        (dataset hosted separately — gated Hugging Face, link above)
 ├── results/             Aggregated summary.json + per-image.csv per track
-├── images/              Publication figures (architecture + F01–F14)
-├── docs/                RESULTS.md (full leaderboard + figures), MODELS.md, LLMS.md
+├── images/              Architecture + MCC-vs-AUC figures
+├── docs/                RESULTS.md (full leaderboard), MODELS.md, LLMS.md
 ├── requirements.txt     Commercial-API + reporting deps
 └── requirements-research.txt  Open-source + LLM deps (torch, transformers)
 ```
@@ -111,7 +112,7 @@ python -m benchmark.main report
 ## Data & artifacts
 
 - **Dataset** — hosted separately as a gated Hugging Face dataset (see [Dataset](#dataset)).
-- **Aggregated results** (`results/*/summary.json`, `per-image.csv`) and all figures are in this repo.
+- **Aggregated results** (`results/*/summary.json`, `per-image.csv`) are in this repo.
 - **Per-image evidence logs** and **raw model outputs** are available on request.
 - **Model weights** are not committed; they are fetched by `scripts/download_models.py`.
 
